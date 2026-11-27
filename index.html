@@ -140,6 +140,15 @@
   }
 
   /* ---------- 主入口按钮 ---------- */
+  .entry{margin-top:16px;}
+  .entry-label{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin:0 2px 8px;font-size:12px;letter-spacing:.16em;color:rgba(255,255,255,.62);
+  }
+  .entry-label .tag{
+    padding:2px 8px;border-radius:999px;font-size:10px;letter-spacing:.1em;
+    border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.72);
+  }
   .enter{
     position:relative;overflow:hidden;
     display:flex;align-items:center;justify-content:center;gap:10px;
@@ -158,6 +167,13 @@
   .enter:hover{transform:translateY(-3px);box-shadow:0 22px 52px rgba(255,110,165,.60);filter:saturate(1.1);}
   .enter:active{transform:translateY(-1px) scale(.99);}
   .enter .spark{font-size:15px;}
+
+  /* 电信入口配色：紫青渐变，和移动入口区分 */
+  .enter.telecom{
+    background:linear-gradient(100deg,#c9b8ff,#b28dff 46%,#8fe3ff);
+    box-shadow:0 16px 40px rgba(150,120,255,.40);
+  }
+  .enter.telecom:hover{box-shadow:0 22px 52px rgba(150,120,255,.58);}
 
   .hint{
     margin:12px 0 0;font-size:11.5px;letter-spacing:.08em;color:rgba(255,255,255,.46);
@@ -220,24 +236,41 @@
   <section class='notice'>
     <p class='notice-title'><span class='dot'></span>公告栏</p>
     <p class='notice-body'>欢迎来到本站 ✦
-本站为小型站点，<span class='em'>唯一官方入口</span>就是下方按钮指向的地址，无其他分站。
-如遇访问不畅，请稍后重试，或联系我们。
+本站为小型站点，请按你的网络选择入口：
+<span class='em'>移动用户</span>（中国移动 / 广电）请点上方「移动网络入口」；
+<span class='em'>电信、联通及其他网络</span>请点「电信网络入口」。
+如遇访问不畅，请在两个入口之间切换尝试，或稍后重试。
 请务必收藏本页，地址如有变更会第一时间在此公告。
-<span class='notice-date'>更新于 2026-10-02</span></p>
+<span class='notice-date'>更新于 2026-11-28</span></p>
   </section>
   <!-- ========================================= -->
 
-  <!-- 唯一入口：地址由 JS 变量 SITE_URL 注入，无需改这里 -->
-  <a class='enter' id='enter' href='#'>
-    <span class='spark'>✦</span>
-    <span>进入本站</span>
-    <span class='spark'>✦</span>
-  </a>
-  <p class='hint'>点击即跳转 · 建议使用最新版浏览器</p>
+  <!-- 移动网络入口：地址由 JS 变量 SITE_URL_MOBILE 注入 -->
+  <div class='entry'>
+    <div class='entry-label'><span>移动网络入口</span><span class='tag'>中国移动 / 广电</span></div>
+    <a class='enter' id='enterMobile' href='#'>
+      <span class='spark'>✦</span>
+      <span>进入本站</span>
+      <span class='spark'>✦</span>
+    </a>
+  </div>
+
+  <!-- 电信网络入口：地址由 JS 变量 SITE_URL_TELECOM 注入 -->
+  <div class='entry'>
+    <div class='entry-label'><span>电信网络入口</span><span class='tag'>电信 / 联通</span></div>
+    <a class='enter telecom' id='enterTelecom' href='#'>
+      <span class='spark'>✦</span>
+      <span>进入本站</span>
+      <span class='spark'>✦</span>
+    </a>
+  </div>
+
+  <p class='hint'>移动入口经 CDN 中转，电信入口直连源站 · 建议使用最新版浏览器</p>
 
   <div class='actions'>
+    <button id='copyMobile' type='button'>复制移动入口</button>
+    <button id='copyTelecom' type='button'>复制电信入口</button>
     <button id='copyPage' type='button'>复制本页地址</button>
-    <button id='copySite' type='button'>复制本站网址</button>
   </div>
 
   <footer>本站仅作地址导航 · © <span id='year'></span></footer>
@@ -246,10 +279,12 @@
 <div class='toast' id='toast'></div>
 
 <script>
-/* ===== 配置区：只改这一行 =====
-   SITE_URL = 本站最新网址（唯一入口按钮和「复制本站网址」都读它）。
+/* ===== 配置区：只改这两行 =====
+   SITE_URL_MOBILE  = 移动网络入口（Netlify 反代）
+   SITE_URL_TELECOM = 电信网络入口（源站直连）
    公告文字在下方 .notice-body 里直接改。 */
-var SITE_URL = 'http://104.168.226.119:1088';
+var SITE_URL_MOBILE  = 'https://bright-licorice-eed4b6.netlify.app/';
+var SITE_URL_TELECOM = 'https://learnxi.duckdns.org:8443/';
 /* ================================= */
 
 /* ===== 背景：星辰 + 樱花瓣 ===== */
@@ -344,7 +379,7 @@ var SITE_URL = 'http://104.168.226.119:1088';
   draw();
 })();
 
-/* ===== 交互：复制 + 年份 ===== */
+/* ===== 交互：复制 + 年份 + 入口注入 ===== */
 (function () {
   var toast = document.getElementById('toast');
   var timer = null;
@@ -382,20 +417,24 @@ var SITE_URL = 'http://104.168.226.119:1088';
     }
   }
 
-  document.getElementById('copyPage').addEventListener('click', function () {
-    copy(window.location.href, '已复制本页地址 ✦');
+  // 注入两个入口按钮地址
+  var enterMobile = document.getElementById('enterMobile');
+  var enterTelecom = document.getElementById('enterTelecom');
+  if (SITE_URL_MOBILE && SITE_URL_MOBILE !== '#') enterMobile.href = SITE_URL_MOBILE;
+  if (SITE_URL_TELECOM && SITE_URL_TELECOM !== '#') enterTelecom.href = SITE_URL_TELECOM;
+
+  document.getElementById('copyMobile').addEventListener('click', function () {
+    if (!SITE_URL_MOBILE || SITE_URL_MOBILE === '#') { show('请先设置 SITE_URL_MOBILE'); return; }
+    copy(SITE_URL_MOBILE, '已复制移动入口 ✦');
   });
 
-  // 用 SITE_URL 注入唯一入口按钮地址
-  var enter = document.getElementById('enter');
-  if (SITE_URL && SITE_URL !== '#') enter.href = SITE_URL;
+  document.getElementById('copyTelecom').addEventListener('click', function () {
+    if (!SITE_URL_TELECOM || SITE_URL_TELECOM === '#') { show('请先设置 SITE_URL_TELECOM'); return; }
+    copy(SITE_URL_TELECOM, '已复制电信入口 ✦');
+  });
 
-  document.getElementById('copySite').addEventListener('click', function () {
-    if (!SITE_URL || SITE_URL === '#') {
-      show('请先设置 SITE_URL');
-      return;
-    }
-    copy(SITE_URL, '已复制本站网址 ✦');
+  document.getElementById('copyPage').addEventListener('click', function () {
+    copy(window.location.href, '已复制本页地址 ✦');
   });
 
   document.getElementById('year').textContent = new Date().getFullYear();
